@@ -1,0 +1,7 @@
+sample_submission: /root/workspace/videopipe_task1/data/qvpipe_meta/sample_submission.csv
+prediction_csv: /root/workspace/videopipe_task1/outputs/preds/pred_ensemble_from_sewerml_test.csv
+
+output_csv: /root/workspace/videopipe_task1/outputs/submission/submission_from_sewerml.csv
+output_zip: /root/workspace/videopipe_task1/outputs/submission/submission_from_sewerml.zip
+zip_inner_name: submission.csv
+

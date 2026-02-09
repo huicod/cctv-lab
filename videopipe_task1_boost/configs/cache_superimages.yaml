@@ -1,0 +1,19 @@
+manifest_path: /root/workspace/videopipe_task1/data/qvpipe_meta/folds/manifest_folded.jsonl
+data_root: /root/workspace/videopipe_task1/data/qvpipe_raw
+output_dir: /root/workspace/videopipe_task1/data/qvpipe_cache/superimg
+
+splits: ["train", "val", "test"]
+decode_backend: decord
+cache_ext: .jpg
+overwrite: false
+
+sampling:
+  frames_per_super: 25
+  grid_rows: 5
+  grid_cols: 5
+  tile_size: 192
+  input_size: 512
+  window_size: 64
+  num_instances_train: 5
+  num_instances_eval: 5
+

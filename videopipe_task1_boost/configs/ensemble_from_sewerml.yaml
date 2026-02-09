@@ -1,0 +1,12 @@
+class_map_path: /root/workspace/videopipe_task1/data/qvpipe_meta/class_map.json
+id_col: video_id
+
+inputs:
+  - path: /root/workspace/videopipe_task1/outputs/preds/pred_regnet_main_from_sewerml_test.csv
+    weight: 0.70
+  - path: /root/workspace/videopipe_task1/outputs/preds/pred_videoswin_aux_test.csv
+    weight: 0.30
+
+output_dir: /root/workspace/videopipe_task1/outputs/preds
+output_name: pred_ensemble_from_sewerml_test.csv
+

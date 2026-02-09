@@ -1,0 +1,14 @@
+base_config: train_regnet_main.yaml
+
+experiment:
+  name: regnet_main_superimg_mil_asl_from_sewerml
+  output_dir: /root/workspace/videopipe_task1/outputs/regnet_main_superimg_mil_asl_from_sewerml
+
+init_weights:
+  path: /root/workspace/videopipe_task1/outputs/regnet_sewerml_pretrain/best.ckpt
+  mode: backbone_only
+
+# Optional resume from interrupted finetune:
+resume:
+  path: null
+

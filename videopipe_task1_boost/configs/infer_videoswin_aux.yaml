@@ -1,0 +1,34 @@
+data:
+  data_root: /root/workspace/videopipe_task1/data/qvpipe_raw
+  manifest_path: /root/workspace/videopipe_task1/data/qvpipe_meta/folds/manifest_folded.jsonl
+  class_map_path: /root/workspace/videopipe_task1/data/qvpipe_meta/class_map.json
+  loader:
+    val_batch_size: 2
+    num_workers: 6
+    pin_memory: true
+  clip:
+    decode_backend: decord
+    clip_len: 16
+    frame_interval: 4
+    input_size: 224
+    hflip_prob: 0.0
+    mean: [0.485, 0.456, 0.406]
+    std: [0.229, 0.224, 0.225]
+
+model:
+  name: videoswin
+  videoswin:
+    backbone:
+      name: swin3d_s
+      pretrained: false
+      dropout: 0.3
+
+inference:
+  checkpoint: /root/workspace/videopipe_task1/outputs/videoswin_aux_asl/best.ckpt
+  split: test
+  batch_size: 2
+  tta_hflip: false
+  output_dir: /root/workspace/videopipe_task1/outputs/preds
+  pred_name: pred_videoswin_aux_test.csv
+  metrics_name: metrics_videoswin_aux.json
+

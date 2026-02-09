@@ -1,0 +1,12 @@
+manifest_path: /root/workspace/videopipe_task1/data/qvpipe_meta/folds/manifest_folded.jsonl
+class_map_path: /root/workspace/videopipe_task1/data/qvpipe_meta/class_map.json
+split: val
+id_col: video_id
+step: 0.05
+
+inputs:
+  - path: /root/workspace/videopipe_task1/outputs/preds/pred_regnet_main_val.csv
+  - path: /root/workspace/videopipe_task1/outputs/preds/pred_videoswin_aux_val.csv
+
+output_path: /root/workspace/videopipe_task1/outputs/ensemble/best_weights.json
+

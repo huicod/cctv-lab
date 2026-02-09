@@ -1,0 +1,62 @@
+experiment:
+  name: videoswin_aux_asl
+  output_dir: /root/workspace/videopipe_task1/outputs/videoswin_aux_asl
+  seed: 3407
+  deterministic: false
+
+data:
+  data_root: /root/workspace/videopipe_task1/data/qvpipe_raw
+  manifest_path: /root/workspace/videopipe_task1/data/qvpipe_meta/folds/manifest_folded.jsonl
+  class_map_path: /root/workspace/videopipe_task1/data/qvpipe_meta/class_map.json
+  train_split: train
+  val_split: val
+  loader:
+    batch_size: 2
+    val_batch_size: 2
+    num_workers: 6
+    pin_memory: true
+  clip:
+    decode_backend: decord
+    clip_len: 16
+    frame_interval: 4
+    input_size: 224
+    hflip_prob: 0.5
+    mean: [0.485, 0.456, 0.406]
+    std: [0.229, 0.224, 0.225]
+
+model:
+  name: videoswin
+  videoswin:
+    backbone:
+      name: swin3d_s
+      pretrained: true
+      dropout: 0.3
+
+loss:
+  name: asl
+  gamma_neg: 4.0
+  gamma_pos: 1.0
+  clip: 0.05
+
+optimizer:
+  name: adamw
+  lr: 2.0e-4
+  betas: [0.9, 0.999]
+  weight_decay: 0.02
+
+scheduler:
+  name: cosine
+  epochs: 30
+  warmup_epochs: 2
+  min_lr_scale: 0.01
+
+train:
+  epochs: 30
+  amp: true
+  grad_accum_steps: 2
+  max_grad_norm: 5.0
+  instance_aux_weight: 0.0
+  ema:
+    enabled: true
+    decay: 0.9997
+

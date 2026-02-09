@@ -1,0 +1,26 @@
+data_root: /root/workspace/videopipe_task1/data/qvpipe_raw
+output_dir: /root/workspace/videopipe_task1/data/qvpipe_meta
+
+# Optional class names, otherwise inferred from sample_submission columns.
+class_names: null
+
+# Strongly recommended for class naming and test ID alignment.
+sample_submission: /root/workspace/videopipe_task1/data/qvpipe_meta/sample_submission.csv
+
+default_extensions: [".mp4", ".avi", ".mov", ".mkv"]
+scan_data_root: true
+
+subset_mapping:
+  training: train
+  validation: val
+  testing: test
+
+sources:
+  - type: activitynet_json
+    path: /root/workspace/videopipe_task1/data/qvpipe_meta/qvpipe_train.json
+  - type: activitynet_json
+    path: /root/workspace/videopipe_task1/data/qvpipe_meta/qvpipe_test.json
+
+manifest_name: manifest_all.jsonl
+class_map_name: class_map.json
+stats_name: manifest_stats.json

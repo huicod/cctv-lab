@@ -1,0 +1,86 @@
+experiment:
+  name: regnet_main_superimg_mil_asl
+  output_dir: /root/workspace/videopipe_task1/outputs/regnet_main_superimg_mil_asl
+  seed: 3407
+  deterministic: false
+
+data:
+  data_root: /root/workspace/videopipe_task1/data/qvpipe_raw
+  manifest_path: /root/workspace/videopipe_task1/data/qvpipe_meta/folds/manifest_folded.jsonl
+  class_map_path: /root/workspace/videopipe_task1/data/qvpipe_meta/class_map.json
+  train_split: train
+  val_split: val
+  loader:
+    batch_size: 4
+    val_batch_size: 4
+    num_workers: 6
+    pin_memory: true
+  superimage:
+    decode_backend: decord
+    use_cache: true
+    cache_dir: /root/workspace/videopipe_task1/data/qvpipe_cache/superimg
+    cache_ext: .jpg
+    frames_per_super: 25
+    grid_rows: 5
+    grid_cols: 5
+    tile_size: 192
+    input_size: 512
+    window_size: 64
+    num_instances_train: 5
+    num_instances_eval: 5
+    mean: [0.485, 0.456, 0.406]
+    std: [0.229, 0.224, 0.225]
+
+model:
+  name: superimage_mil
+  superimage:
+    backbone:
+      type: regnet_plus
+      name: regnety_016
+      pretrained: true
+      plus_mode: aggressive
+      leaky_relu_slope: 0.1
+      se_dropout: 0.1
+      drop_path_rate: 0.1
+    mil:
+      type: attention
+      hidden_dim: 256
+      dropout: 0.1
+    head:
+      hidden_dim: 1024
+      dropout: 0.5
+      leaky_relu_slope: 0.1
+    enable_instance_logits: true
+
+loss:
+  name: asl
+  gamma_neg: 4.0
+  gamma_pos: 1.0
+  clip: 0.05
+
+optimizer:
+  name: adamw
+  lr: 3.0e-4
+  betas: [0.9, 0.999]
+  weight_decay: 0.01
+
+scheduler:
+  name: cosine
+  epochs: 40
+  warmup_epochs: 2
+  min_lr_scale: 0.01
+
+train:
+  epochs: 40
+  amp: true
+  grad_accum_steps: 2
+  max_grad_norm: 5.0
+  instance_aux_weight: 0.2
+  ema:
+    enabled: true
+    decay: 0.9998
+
+# Research mode note:
+# If competition rules are strict, avoid external supervised training data.
+# You can still use official pretrained weights and in-domain self-supervised warmup.
+

@@ -1,0 +1,36 @@
+data_root: /root/workspace/videopipe_task1/data/sewer_ml
+output_dir: /root/workspace/videopipe_task1/data/sewer_ml_meta
+
+# Sewer-ML class names should come from csv columns or be explicitly set.
+class_names: null
+sample_submission: null
+
+# Include common image extensions for Sewer-ML.
+default_extensions: [".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff"]
+scan_data_root: true
+
+subset_mapping:
+  train: train
+  valid: val
+  val: val
+  test: test
+
+# Example schema:
+# - train_labels.csv columns:
+#   image_id,file_name,labels,split
+#   labels can be comma/space/semicolon-separated.
+# Or one-hot schema:
+#   image_id,file_name,split,CRACK,ROOT,...
+#   then set label_cols: [CRACK, ROOT, ...]
+sources:
+  - type: csv
+    path: /root/workspace/videopipe_task1/data/sewer_ml_meta/train_labels.csv
+    id_col: image_id
+    file_col: file_name
+    label_col: labels
+    # label_cols: [CRACK, ROOT]
+    split_col: split
+
+manifest_name: manifest_all.jsonl
+class_map_name: class_map.json
+stats_name: manifest_stats.json

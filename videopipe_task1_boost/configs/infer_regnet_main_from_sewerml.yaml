@@ -1,0 +1,11 @@
+base_config: infer_regnet_main.yaml
+
+inference:
+  checkpoint: /root/workspace/videopipe_task1/outputs/regnet_main_superimg_mil_asl_from_sewerml/best.ckpt
+  split: test
+  batch_size: 4
+  tta_hflip: true
+  output_dir: /root/workspace/videopipe_task1/outputs/preds
+  pred_name: pred_regnet_main_from_sewerml_test.csv
+  metrics_name: metrics_regnet_main_from_sewerml.json
+

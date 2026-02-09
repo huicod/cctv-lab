@@ -1,0 +1,9 @@
+sample_submission: /root/workspace/videopipe_task1/data/qvpipe_meta/sample_submission.csv
+prediction_csv: /root/workspace/videopipe_task1/outputs/preds/pred_ensemble_test.csv
+
+output_csv: /root/workspace/videopipe_task1/outputs/submission/submission.csv
+output_zip: /root/workspace/videopipe_task1/outputs/submission/submission.zip
+
+# optional, usually keep same as csv filename if challenge does not force name
+zip_inner_name: submission.csv
+

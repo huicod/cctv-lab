@@ -1,0 +1,28 @@
+data_root: /root/workspace/videopipe_task1/data/qvpipe_raw
+output_dir: /root/workspace/videopipe_task1/data/qvpipe_meta
+sample_submission: /root/workspace/videopipe_task1/data/qvpipe_meta/sample_submission.csv
+default_extensions: [".mp4", ".avi", ".mov", ".mkv"]
+scan_data_root: true
+
+subset_mapping:
+  train: train
+  val: val
+  test: test
+
+sources:
+  - type: csv
+    path: /root/workspace/videopipe_task1/data/qvpipe_meta/train_labels.csv
+    id_col: video_id
+    file_col: file_name
+    label_col: labels
+    split_col: split
+  - type: csv
+    path: /root/workspace/videopipe_task1/data/qvpipe_meta/test_list.csv
+    id_col: video_id
+    file_col: file_name
+    split_col: split
+
+manifest_name: manifest_all.jsonl
+class_map_name: class_map.json
+stats_name: manifest_stats.json
+

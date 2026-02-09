@@ -1,0 +1,9 @@
+manifest_path: /root/workspace/videopipe_task1/data/sewer_ml_meta/manifest_all.jsonl
+class_map_path: /root/workspace/videopipe_task1/data/sewer_ml_meta/class_map.json
+output_dir: /root/workspace/videopipe_task1/data/sewer_ml_meta/folds
+
+split_source: train
+n_splits: 5
+val_fold: 0
+seed: 3407
+
