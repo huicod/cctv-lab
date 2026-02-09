@@ -1,8 +1,9 @@
 data_root: /root/workspace/videopipe_task1/data/sewer_ml
 output_dir: /root/workspace/videopipe_task1/data/sewer_ml_meta
 
-# Sewer-ML class names should come from csv columns or be explicitly set.
-class_names: null
+# Sewer-ML uses 17 defect classes (excluding VA=water level, ND=non-defective, Defect=any-defect).
+# These must be explicitly listed to avoid including VA/ND/Defect as classification targets.
+class_names: [RB, OB, PF, DE, FS, IS, RO, IN, AF, BE, FO, GR, PH, PB, OS, OP, OK]
 sample_submission: null
 
 # Include common image extensions for Sewer-ML.
@@ -15,21 +16,30 @@ subset_mapping:
   val: val
   test: test
 
-# Example schema:
-# - train_labels.csv columns:
-#   image_id,file_name,labels,split
-#   labels can be comma/space/semicolon-separated.
-# Or one-hot schema:
-#   image_id,file_name,split,CRACK,ROOT,...
-#   then set label_cols: [CRACK, ROOT, ...]
+# Sewer-ML ships separate CSV files per split (no split column in CSV).
+# Real Sewer-ML CSV columns: Filename, RB, OB, PF, DE, FS, IS, RO, IN, AF, BE, FO, GR, PH, PB, OS, OP, OK, VA, ND, Defect
+# Use id_col=Filename and file_col=Filename (same column serves as both ID and path).
+# Use label_cols for the 17 one-hot binary defect columns.
+# Use forced_split to assign each file its split (since no split column exists).
 sources:
   - type: csv
-    path: /root/workspace/videopipe_task1/data/sewer_ml_meta/train_labels.csv
-    id_col: image_id
-    file_col: file_name
-    label_col: labels
-    # label_cols: [CRACK, ROOT]
-    split_col: split
+    path: /root/workspace/videopipe_task1/data/sewer_ml_meta/SewerML_Train.csv
+    id_col: Filename
+    file_col: Filename
+    label_cols: [RB, OB, PF, DE, FS, IS, RO, IN, AF, BE, FO, GR, PH, PB, OS, OP, OK]
+    forced_split: train
+  - type: csv
+    path: /root/workspace/videopipe_task1/data/sewer_ml_meta/SewerML_Valid.csv
+    id_col: Filename
+    file_col: Filename
+    label_cols: [RB, OB, PF, DE, FS, IS, RO, IN, AF, BE, FO, GR, PH, PB, OS, OP, OK]
+    forced_split: val
+  - type: csv
+    path: /root/workspace/videopipe_task1/data/sewer_ml_meta/SewerML_Test.csv
+    id_col: Filename
+    file_col: Filename
+    label_cols: [RB, OB, PF, DE, FS, IS, RO, IN, AF, BE, FO, GR, PH, PB, OS, OP, OK]
+    forced_split: test
 
 manifest_name: manifest_all.jsonl
 class_map_name: class_map.json

@@ -244,6 +244,10 @@ def run_training(cfg: Dict[str, Any]) -> Dict[str, Any]:
         if ema_obj is not None:
             ema_obj.apply_shadow()
         val_loss, val_metrics = evaluate(task_name, model, val_loader, criterion, device, class_names)
+
+        # Capture EMA state_dict for checkpointing while shadow is applied.
+        ema_state = model.state_dict() if ema_obj is not None else None
+
         if ema_obj is not None:
             ema_obj.restore()
 
@@ -257,6 +261,7 @@ def run_training(cfg: Dict[str, Any]) -> Dict[str, Any]:
         history.append(epoch_log)
         logger.info("Epoch %d | train_loss=%.5f val_loss=%.5f val_mAP=%.5f", epoch, train_loss, val_loss, map_val)
 
+        # last.ckpt saves raw (non-EMA) weights so training can resume correctly.
         save_checkpoint(
             path=output_dir / "last.ckpt",
             model_state=model.state_dict(),
@@ -274,9 +279,12 @@ def run_training(cfg: Dict[str, Any]) -> Dict[str, Any]:
 
         if map_val > best_map:
             best_map = map_val
+            # best.ckpt saves EMA weights (if enabled) since val mAP was measured
+            # with EMA weights — this ensures inference matches reported metrics.
+            best_state = ema_state if ema_state is not None else model.state_dict()
             save_checkpoint(
                 path=output_dir / "best.ckpt",
-                model_state=model.state_dict(),
+                model_state=best_state,
                 optimizer_state=optimizer.state_dict(),
                 scheduler_state=scheduler.state_dict() if scheduler is not None else None,
                 epoch=epoch,

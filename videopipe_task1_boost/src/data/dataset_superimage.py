@@ -49,7 +49,10 @@ class SuperImageDataset(Dataset):
         if self.use_cache and self.cache_dir and self.cache_dir.exists():
             for p in sorted(self.cache_dir.rglob(f"*{self.cache_ext}")):
                 stem = p.stem
-                vid = stem.split("__")[0]
+                # Use rsplit to handle video_ids that contain "__".
+                # Cache filenames are "{video_id}__{instance_idx:02d}".
+                parts = stem.rsplit("__", 1)
+                vid = parts[0] if len(parts) == 2 else stem
                 self.cache_index.setdefault(vid, []).append(p)
 
     def __len__(self) -> int:

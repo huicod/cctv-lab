@@ -8,7 +8,16 @@ from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
 import pandas as pd
 
+import logging
+
 from src.utils.io import read_json, write_json, write_jsonl
+
+log = logging.getLogger(__name__)
+
+
+def _sort_label_key(x: str):
+    """Consistent sort key: numeric strings first (by int value), then alpha."""
+    return (not x.isdigit(), int(x) if x.isdigit() else x)
 
 
 @dataclass
@@ -157,7 +166,7 @@ def parse_activitynet_json(
         file_name, rel_path = _resolve_video_filename(video_id, raw_file, root, default_exts, stem_index=stem_index)
 
         labels = _to_label_list(val.get("annotations", []))
-        labels = sorted(set(labels), key=lambda x: (not x.isdigit(), int(x) if x.isdigit() else x))
+        labels = sorted(set(labels), key=_sort_label_key)
 
         rows.append(
             {
@@ -175,6 +184,89 @@ def parse_activitynet_json(
     return rows
 
 
+def parse_qvpipe_json(
+    ann_path: str,
+    data_root: str,
+    class_names: Sequence[str] | None,
+    subset_mapping: Dict[str, str],
+    default_exts: Sequence[str],
+    default_split: str = "train",
+    stem_index: Optional[Dict[str, str]] = None,
+) -> List[Dict[str, Any]]:
+    """Parse QV-Pipe native JSON format: {video_id: [class_index, ...], ...}.
+
+    Handles the case where annotation values are lists of integer class indices
+    rather than ActivityNet-style dicts. Requires ``class_names`` to map indices
+    back to label name strings.
+    """
+    obj = read_json(ann_path)
+    database = obj.get("database", obj)
+    if not isinstance(database, dict):
+        raise ValueError(f"QV-Pipe parser expects a JSON dict, got {type(database).__name__}.")
+
+    root = Path(data_root)
+    rows: List[Dict[str, Any]] = []
+
+    for key, val in database.items():
+        video_id = str(key)
+
+        # Determine labels -----------------------------------------------
+        if isinstance(val, (list, tuple)):
+            # Native format: val is a list of integer class indices.
+            raw_indices = val
+        elif isinstance(val, dict):
+            # Allow hybrid format where val is a dict with an "annotations" list.
+            raw_indices = val.get("annotations", val.get("labels", []))
+        else:
+            raw_indices = []
+
+        label_names: List[str] = []
+        for idx in raw_indices:
+            ii = _safe_int(idx)
+            if ii is not None and class_names is not None and 0 <= ii < len(class_names):
+                label_names.append(class_names[ii])
+            elif isinstance(idx, str):
+                label_names.append(idx)
+            else:
+                log.warning(
+                    "QV-Pipe: video_id=%s has label index %r that cannot be mapped "
+                    "(class_names length=%d). Skipping this label.",
+                    video_id, idx, len(class_names) if class_names else 0,
+                )
+        label_names = sorted(set(label_names), key=_sort_label_key)
+
+        # Determine split -------------------------------------------------
+        if isinstance(val, dict):
+            split = _map_subset(val.get("subset", default_split), subset_mapping)
+            raw_file = val.get("file_name") or val.get("filename") or val.get("video_name") or video_id
+            fps = _safe_float(val.get("fps"))
+            duration = _safe_float(val.get("duration"))
+            num_frames = _safe_int(val.get("num_frames"))
+        else:
+            split = _map_subset(default_split, subset_mapping)
+            raw_file = video_id
+            fps = None
+            duration = None
+            num_frames = None
+
+        file_name, rel_path = _resolve_video_filename(video_id, raw_file, root, default_exts, stem_index=stem_index)
+
+        rows.append(
+            {
+                "video_id": video_id,
+                "split": split,
+                "file_name": file_name,
+                "relative_path": rel_path,
+                "label_names": label_names,
+                "fps": fps,
+                "duration": duration,
+                "num_frames": num_frames,
+                "source": "qvpipe_json",
+            }
+        )
+    return rows
+
+
 def parse_csv_annotations(
     csv_path: str,
     data_root: str,
@@ -186,6 +278,7 @@ def parse_csv_annotations(
     subset_mapping: Dict[str, str],
     default_exts: Sequence[str],
     stem_index: Optional[Dict[str, str]] = None,
+    forced_split: str | None = None,
 ) -> List[Dict[str, Any]]:
     root = Path(data_root)
     df = pd.read_csv(csv_path)
@@ -196,9 +289,12 @@ def parse_csv_annotations(
     rows: List[Dict[str, Any]] = []
     for _, rec in df.iterrows():
         video_id = str(rec[id_col]).strip()
-        split = "train"
-        if split_col and split_col in df.columns:
+        if forced_split is not None:
+            split = _map_subset(forced_split, subset_mapping)
+        elif split_col and split_col in df.columns:
             split = _map_subset(str(rec[split_col]), subset_mapping)
+        else:
+            split = "train"
         raw_file = str(rec[file_col]).strip() if file_col and file_col in df.columns else video_id
         file_name, rel_path = _resolve_video_filename(video_id, raw_file, root, default_exts, stem_index=stem_index)
         labels: List[str] = []
@@ -224,7 +320,7 @@ def parse_csv_annotations(
                 "split": split,
                 "file_name": file_name,
                 "relative_path": rel_path,
-                "label_names": sorted(set(labels)),
+                "label_names": sorted(set(labels), key=_sort_label_key),
                 "fps": _safe_float(rec["fps"]) if "fps" in df.columns else None,
                 "duration": _safe_float(rec["duration"]) if "duration" in df.columns else None,
                 "num_frames": _safe_int(rec["num_frames"]) if "num_frames" in df.columns else None,
@@ -267,13 +363,33 @@ def merge_test_ids_from_sample(
 
 def encode_labels(rows: List[Dict[str, Any]], class_names: Sequence[str]) -> Tuple[List[Dict[str, Any]], Dict[str, int]]:
     class_to_idx = {c: i for i, c in enumerate(class_names)}
+    unmapped_labels: Dict[str, int] = {}
+    zero_label_non_test = 0
     for r in rows:
         indices: List[int] = []
         for lbl in r["label_names"]:
             if lbl not in class_to_idx:
+                unmapped_labels[lbl] = unmapped_labels.get(lbl, 0) + 1
                 continue
             indices.append(class_to_idx[lbl])
         r["label_indices"] = sorted(set(indices))
+        if not r["label_indices"] and r.get("label_names") and str(r.get("split", "")).lower() not in {"test", "testing"}:
+            zero_label_non_test += 1
+
+    if unmapped_labels:
+        top = sorted(unmapped_labels.items(), key=lambda x: -x[1])[:10]
+        log.warning(
+            "encode_labels: %d label occurrences could not be mapped to class_names. "
+            "Top unmapped labels: %s. Available class_names: %s",
+            sum(unmapped_labels.values()), top, list(class_names),
+        )
+    if zero_label_non_test > 0:
+        log.warning(
+            "encode_labels: %d non-test rows have label_names but ended up with empty "
+            "label_indices after mapping. This likely indicates a class name mismatch "
+            "between annotations and class_map.",
+            zero_label_non_test,
+        )
     return rows, class_to_idx
 
 
@@ -301,6 +417,12 @@ def build_manifest(cfg: Dict[str, Any]) -> Dict[str, Any]:
     if not sources:
         raise ValueError("No sources configured. Please add at least one source in prepare manifest config.")
 
+    # Pre-resolve class_names early so qvpipe_json can map integer indices.
+    early_class_names = cfg.get("class_names")
+    if not early_class_names and cfg.get("sample_submission"):
+        sample_df = pd.read_csv(cfg["sample_submission"])
+        early_class_names = [str(c) for c in sample_df.columns[1:]]
+
     for src in sources:
         stype = src["type"].lower()
         if stype == "activitynet_json":
@@ -310,6 +432,18 @@ def build_manifest(cfg: Dict[str, Any]) -> Dict[str, Any]:
                     data_root=data_root,
                     subset_mapping=subset_mapping,
                     default_exts=default_exts,
+                    stem_index=stem_index,
+                )
+            )
+        elif stype == "qvpipe_json":
+            rows.extend(
+                parse_qvpipe_json(
+                    ann_path=src["path"],
+                    data_root=data_root,
+                    class_names=early_class_names,
+                    subset_mapping=subset_mapping,
+                    default_exts=default_exts,
+                    default_split=src.get("default_split", "train"),
                     stem_index=stem_index,
                 )
             )
@@ -326,6 +460,7 @@ def build_manifest(cfg: Dict[str, Any]) -> Dict[str, Any]:
                     subset_mapping=subset_mapping,
                     default_exts=default_exts,
                     stem_index=stem_index,
+                    forced_split=src.get("forced_split"),
                 )
             )
         else:
