@@ -5,6 +5,8 @@ output_dir: /root/workspace/videopipe_task1/data/qvpipe_meta
 class_names: null
 
 # Strongly recommended for class naming and test ID alignment.
+# Class names will be read from sample_submission columns (e.g. ZC, CJ, CK, ...).
+# This also enables integer-index-to-class-name mapping for qvpipe_json format.
 sample_submission: /root/workspace/videopipe_task1/data/qvpipe_meta/sample_submission.csv
 
 default_extensions: [".mp4", ".avi", ".mov", ".mkv"]
@@ -15,11 +17,15 @@ subset_mapping:
   validation: val
   testing: test
 
+# QV-Pipe annotations: use "qvpipe_json" for native {video_id: [class_indices]} format,
+# or "activitynet_json" if annotations have been converted to ActivityNet dict format.
 sources:
-  - type: activitynet_json
+  - type: qvpipe_json
     path: /root/workspace/videopipe_task1/data/qvpipe_meta/qvpipe_train.json
-  - type: activitynet_json
+    default_split: train
+  - type: qvpipe_json
     path: /root/workspace/videopipe_task1/data/qvpipe_meta/qvpipe_test.json
+    default_split: test
 
 manifest_name: manifest_all.jsonl
 class_map_name: class_map.json

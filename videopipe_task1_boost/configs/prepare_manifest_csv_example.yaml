@@ -10,19 +10,28 @@ subset_mapping:
   test: test
 
 sources:
+  # Option A: single CSV with a split column
   - type: csv
     path: /root/workspace/videopipe_task1/data/qvpipe_meta/train_labels.csv
     id_col: video_id
     file_col: file_name
     label_col: labels
     split_col: split
+
+  # Option B: separate CSV per split using forced_split (no split column needed)
+  # - type: csv
+  #   path: /root/workspace/videopipe_task1/data/qvpipe_meta/train_labels.csv
+  #   id_col: video_id
+  #   file_col: file_name
+  #   label_col: labels
+  #   forced_split: train
+
   - type: csv
     path: /root/workspace/videopipe_task1/data/qvpipe_meta/test_list.csv
     id_col: video_id
     file_col: file_name
-    split_col: split
+    forced_split: test
 
 manifest_name: manifest_all.jsonl
 class_map_name: class_map.json
 stats_name: manifest_stats.json
-
