@@ -6,6 +6,9 @@ splits: ["train", "val", "test"]
 decode_backend: decord
 cache_ext: .jpg
 overwrite: false
+# Number of parallel worker processes for cache generation.
+# Set to number of CPU cores for maximum throughput. Use 1 for sequential mode.
+num_workers: 8
 
 sampling:
   frames_per_super: 25

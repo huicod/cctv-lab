@@ -4,7 +4,7 @@ data:
   class_map_path: /root/workspace/videopipe_task1/data/qvpipe_meta/class_map.json
   loader:
     val_batch_size: 4
-    num_workers: 6
+    num_workers: 8
     pin_memory: true
   superimage:
     decode_backend: decord

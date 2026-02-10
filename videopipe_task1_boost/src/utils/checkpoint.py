@@ -29,5 +29,5 @@ def save_checkpoint(
 
 
 def load_checkpoint(path: str | Path, map_location: str = "cpu") -> Dict[str, Any]:
-    return torch.load(path, map_location=map_location)
+    return torch.load(path, map_location=map_location, weights_only=True)
 
