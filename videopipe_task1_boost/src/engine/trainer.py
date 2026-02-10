@@ -6,7 +6,7 @@ from typing import Any, Dict, Tuple
 
 import numpy as np
 import torch
-from torch.cuda.amp import GradScaler, autocast
+from torch.amp import GradScaler, autocast
 from torch.utils.data import DataLoader
 from tqdm import tqdm
 import yaml
@@ -127,23 +127,26 @@ def run_training(cfg: Dict[str, Any]) -> Dict[str, Any]:
         raise ValueError(f"Unsupported model.name: {task_name}")
 
     loader_cfg = data_cfg.get("loader", {})
+    nw = int(loader_cfg.get("num_workers", 4))
     train_loader = DataLoader(
         train_dataset,
         batch_size=int(loader_cfg.get("batch_size", 4)),
         shuffle=True,
-        num_workers=int(loader_cfg.get("num_workers", 4)),
+        num_workers=nw,
         pin_memory=bool(loader_cfg.get("pin_memory", True)),
         drop_last=False,
         collate_fn=collate_fn,
+        persistent_workers=nw > 0,
     )
     val_loader = DataLoader(
         val_dataset,
         batch_size=int(loader_cfg.get("val_batch_size", loader_cfg.get("batch_size", 4))),
         shuffle=False,
-        num_workers=int(loader_cfg.get("num_workers", 4)),
+        num_workers=nw,
         pin_memory=bool(loader_cfg.get("pin_memory", True)),
         drop_last=False,
         collate_fn=collate_fn,
+        persistent_workers=nw > 0,
     )
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -174,7 +177,7 @@ def run_training(cfg: Dict[str, Any]) -> Dict[str, Any]:
     scheduler = build_scheduler(optimizer, cfg.get("scheduler", {}), steps_per_epoch=max(1, len(train_loader)))
     epochs = int(train_cfg.get("epochs", cfg.get("scheduler", {}).get("epochs", 40)))
     amp_enabled = bool(train_cfg.get("amp", True)) and device.type == "cuda"
-    scaler = GradScaler(enabled=amp_enabled)
+    scaler = GradScaler("cuda", enabled=amp_enabled)
     grad_accum = int(train_cfg.get("grad_accum_steps", 1))
     max_grad_norm = float(train_cfg.get("max_grad_norm", 5.0))
     instance_aux_weight = float(train_cfg.get("instance_aux_weight", 0.0))
@@ -192,7 +195,7 @@ def run_training(cfg: Dict[str, Any]) -> Dict[str, Any]:
     resume_cfg = cfg.get("resume", {})
     resume_path = resume_cfg.get("path")
     if resume_path:
-        ckpt = torch.load(resume_path, map_location="cpu")
+        ckpt = torch.load(resume_path, map_location="cpu", weights_only=True)
         state = ckpt.get("model", ckpt.get("state_dict", ckpt))
         missing, unexpected = model.load_state_dict(state, strict=False)
         if "optimizer" in ckpt and ckpt["optimizer"] is not None:
@@ -217,7 +220,7 @@ def run_training(cfg: Dict[str, Any]) -> Dict[str, Any]:
 
         pbar = tqdm(enumerate(train_loader), total=len(train_loader), desc=f"Epoch {epoch}/{epochs} [train]")
         for step, batch in pbar:
-            with autocast(enabled=amp_enabled):
+            with autocast("cuda", enabled=amp_enabled):
                 logits, labels, aux_loss = _forward_batch(task_name, model, batch, device, criterion, instance_aux_weight)
                 loss = (criterion(logits, labels) + aux_loss) / grad_accum
 
@@ -243,7 +246,7 @@ def run_training(cfg: Dict[str, Any]) -> Dict[str, Any]:
 
         if ema_obj is not None:
             ema_obj.apply_shadow()
-        val_loss, val_metrics = evaluate(task_name, model, val_loader, criterion, device, class_names)
+        val_loss, val_metrics = evaluate(task_name, model, val_loader, criterion, device, class_names, amp_enabled=amp_enabled)
 
         # Capture EMA state_dict for checkpointing while shadow is applied.
         ema_state = model.state_dict() if ema_obj is not None else None
@@ -300,15 +303,16 @@ def run_training(cfg: Dict[str, Any]) -> Dict[str, Any]:
 
 
 @torch.no_grad()
-def evaluate(task_name: str, model: torch.nn.Module, loader: DataLoader, criterion, device, class_names):
+def evaluate(task_name: str, model: torch.nn.Module, loader: DataLoader, criterion, device, class_names, amp_enabled: bool = False):
     model.eval()
     losses = []
     all_probs = []
     all_targets = []
     for batch in tqdm(loader, total=len(loader), desc="Validation"):
-        logits, labels, _ = _forward_batch(task_name, model, batch, device, criterion, instance_aux_weight=0.0)
-        loss = criterion(logits, labels)
-        probs = torch.sigmoid(logits)
+        with autocast("cuda", enabled=amp_enabled):
+            logits, labels, _ = _forward_batch(task_name, model, batch, device, criterion, instance_aux_weight=0.0)
+            loss = criterion(logits, labels)
+        probs = torch.sigmoid(logits.float())
         losses.append(loss.item())
         all_probs.append(probs.detach().cpu().numpy())
         all_targets.append(labels.detach().cpu().numpy())
@@ -363,7 +367,7 @@ def _load_init_weights_if_needed(model: torch.nn.Module, cfg: Dict[str, Any], lo
         return
 
     mode = str(init_cfg.get("mode", "partial")).lower()
-    ckpt = torch.load(init_path, map_location="cpu")
+    ckpt = torch.load(init_path, map_location="cpu", weights_only=True)
     src_state = ckpt.get("model", ckpt.get("state_dict", ckpt))
     if not isinstance(src_state, dict):
         raise ValueError(f"Unsupported checkpoint format in {init_path}")

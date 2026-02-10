@@ -13,7 +13,7 @@ data:
   loader:
     batch_size: 2
     val_batch_size: 2
-    num_workers: 6
+    num_workers: 8
     pin_memory: true
   clip:
     decode_backend: decord
