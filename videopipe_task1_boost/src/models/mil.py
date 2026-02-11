@@ -37,7 +37,8 @@ class AttentionMIL(nn.Module):
     def forward(self, feats: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
         # feats: [B, M, D], mask: [B, M]
         score = self.attn(feats).squeeze(-1)
-        score = score.masked_fill(~mask, -1e9)
+        # Use -1e4 instead of -1e9 to avoid FP16 overflow
+        score = score.masked_fill(~mask, -1e4)
         w = torch.softmax(score, dim=1).unsqueeze(-1)
         return (feats * w).sum(dim=1)
 

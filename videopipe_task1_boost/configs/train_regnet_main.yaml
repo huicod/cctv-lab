@@ -11,9 +11,9 @@ data:
   train_split: train
   val_split: val
   loader:
-    batch_size: 4
-    val_batch_size: 4
-    num_workers: 8
+    batch_size: 28  # Reduced from 32 to 28 for safety (98% usage was too risky)
+    val_batch_size: 28
+    num_workers: 12 # 16 vCPUs available, reserve 4 for system/main thread
     pin_memory: true
   superimage:
     decode_backend: decord

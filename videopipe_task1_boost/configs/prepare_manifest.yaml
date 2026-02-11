@@ -23,9 +23,7 @@ sources:
   - type: qvpipe_json
     path: /root/workspace/videopipe_task1/data/qvpipe_meta/qvpipe_train.json
     default_split: train
-  - type: qvpipe_json
-    path: /root/workspace/videopipe_task1/data/qvpipe_meta/qvpipe_test.json
-    default_split: test
+
 
 manifest_name: manifest_all.jsonl
 class_map_name: class_map.json
