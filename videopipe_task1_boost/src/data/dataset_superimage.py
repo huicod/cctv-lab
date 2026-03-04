@@ -43,6 +43,7 @@ class SuperImageDataset(Dataset):
         self.num_instances_eval = int(cfg.get("num_instances_eval", 5))
         self.use_cache = bool(cfg.get("use_cache", True))
         self.cache_ext = cfg.get("cache_ext", ".jpg")
+        self.tiles_shuffle = bool(cfg.get("tiles_shuffle", False))
 
         self.cache_dir = Path(cfg["cache_dir"]) if cfg.get("cache_dir") else None
         self.cache_index: Dict[str, List[Path]] = {}
@@ -91,6 +92,9 @@ class SuperImageDataset(Dataset):
                 chosen = random.sample(paths, num_instances)
             else:
                 chosen = paths + [paths[-1]] * (num_instances - len(paths))
+            # tiles_shuffle: 训练时随机打乱缓存图像顺序 (冠军 trick, +1 mAP)
+            if self.tiles_shuffle:
+                random.shuffle(chosen)
         else:
             chosen = sorted(paths)[:num_instances]
             if len(chosen) < num_instances:
@@ -131,6 +135,9 @@ class SuperImageDataset(Dataset):
         out: List[torch.Tensor] = []
         for indices in indices_list:
             frames = self.reader.read_frames(str(video_path), indices=indices.tolist())
+            # tiles_shuffle: 训练时随机打乱帧顺序 (冠军 trick, +1 mAP)
+            if self.split == "train" and self.tiles_shuffle:
+                random.shuffle(frames)
             sup = build_super_image(
                 frames=frames,
                 grid_rows=self.grid_rows,

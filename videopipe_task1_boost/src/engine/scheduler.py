@@ -8,6 +8,20 @@ import torch
 def build_scheduler(optimizer: torch.optim.Optimizer, cfg: Dict[str, Any], steps_per_epoch: int):
     name = str(cfg.get("name", "cosine")).lower()
     epochs = int(cfg.get("epochs", 40))
+
+    # --- OneCycle scheduler (冠军方案, +0.5 mAP) ---
+    if name == "onecycle":
+        max_lr = float(cfg.get("max_lr", 1e-3))
+        pct_start = float(cfg.get("pct_start", 0.1))
+        return torch.optim.lr_scheduler.OneCycleLR(
+            optimizer,
+            max_lr=max_lr,
+            steps_per_epoch=steps_per_epoch,
+            epochs=epochs,
+            pct_start=pct_start,
+        )
+
+    # --- Cosine with linear warmup (原有逻辑) ---
     warmup_epochs = float(cfg.get("warmup_epochs", 2.0))
     warmup_steps = int(warmup_epochs * steps_per_epoch)
     total_steps = max(1, epochs * steps_per_epoch)

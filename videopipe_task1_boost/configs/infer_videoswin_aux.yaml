@@ -19,7 +19,7 @@ model:
   name: videoswin
   videoswin:
     backbone:
-      name: swin3d_s
+      name: swin3d_b              # 与训练配置对齐
       pretrained: false
       dropout: 0.3
 

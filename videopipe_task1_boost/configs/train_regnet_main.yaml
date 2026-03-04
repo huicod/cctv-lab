@@ -1,6 +1,6 @@
 experiment:
-  name: regnet_main_superimg_mil_asl
-  output_dir: /root/workspace/videopipe_task1/outputs/regnet_main_superimg_mil_asl
+  name: regnet080_superimg_3x3_v1
+  output_dir: /root/workspace/videopipe_task1/outputs/regnet080_superimg_3x3_v1
   seed: 3407
   deterministic: false
 
@@ -11,23 +11,24 @@ data:
   train_split: train
   val_split: val
   loader:
-    batch_size: 28  # Reduced from 32 to 28 for safety (98% usage was too risky)
-    val_batch_size: 28
-    num_workers: 12 # 16 vCPUs available, reserve 4 for system/main thread
+    batch_size: 8                 # 大模型+大输入需减小 (原28)
+    val_batch_size: 8
+    num_workers: 12
     pin_memory: true
   superimage:
     decode_backend: decord
     use_cache: true
-    cache_dir: /root/workspace/videopipe_task1/data/qvpipe_cache/superimg
+    cache_dir: /root/workspace/videopipe_task1/data/qvpipe_cache/superimg_3x3
     cache_ext: .jpg
-    frames_per_super: 25
-    grid_rows: 5
-    grid_cols: 5
-    tile_size: 192
-    input_size: 512
-    window_size: 64
-    num_instances_train: 5
-    num_instances_eval: 5
+    frames_per_super: 9           # 3×3=9帧 (原25)
+    grid_rows: 3                  # (原5)
+    grid_cols: 3                  # (原5)
+    tile_size: 256                # (原192)
+    input_size: 768               # 3×256=768 (原512)
+    window_size: null             # 3×3不需窗口采样 (原64)
+    num_instances_train: 1        # (原5)
+    num_instances_eval: 1         # (原5)
+    tiles_shuffle: true           # 冠军 trick +1 mAP
     mean: [0.485, 0.456, 0.406]
     std: [0.229, 0.224, 0.225]
 
@@ -36,21 +37,22 @@ model:
   superimage:
     backbone:
       type: regnet_plus
-      name: regnety_016
+      name: regnety_080           # 39M参数 (原regnety_016 3.5M)
       pretrained: true
       plus_mode: aggressive
       leaky_relu_slope: 0.1
       se_dropout: 0.1
-      drop_path_rate: 0.1
+      drop_path_rate: 0.2         # 大模型更多正则化 (原0.1)
     mil:
       type: attention
       hidden_dim: 256
       dropout: 0.1
     head:
+      type: mlp
       hidden_dim: 1024
       dropout: 0.5
       leaky_relu_slope: 0.1
-    enable_instance_logits: true
+    enable_instance_logits: false  # 单实例无需辅助logits (原true)
 
 loss:
   name: asl
@@ -60,27 +62,23 @@ loss:
 
 optimizer:
   name: adamw
-  lr: 3.0e-4
+  lr: 1.0e-3                     # 冠军: 大lr +1.8 mAP (原3e-4)
   betas: [0.9, 0.999]
-  weight_decay: 0.01
+  weight_decay: 0.05             # (原0.01)
 
 scheduler:
-  name: cosine
-  epochs: 40
-  warmup_epochs: 2
-  min_lr_scale: 0.01
+  name: onecycle                  # 冠军: +0.5 mAP (原cosine)
+  epochs: 30                     # (原40)
+  max_lr: 1.0e-3
+  pct_start: 0.1
 
 train:
-  epochs: 40
+  epochs: 30                     # (原40)
   amp: true
-  grad_accum_steps: 2
+  grad_accum_steps: 4            # 等效BS=32 (原2)
   max_grad_norm: 5.0
-  instance_aux_weight: 0.2
+  instance_aux_weight: 0.0       # 单实例 (原0.2)
+  save_interval: 5               # 每5 epoch保存
   ema:
     enabled: true
     decay: 0.9998
-
-# Research mode note:
-# If competition rules are strict, avoid external supervised training data.
-# You can still use official pretrained weights and in-domain self-supervised warmup.
-

@@ -30,11 +30,16 @@ class SuperImageMILClassifier(nn.Module):
             )
             feat_dim = self.backbone.num_features
         else:
+            # generic backbone via timm (supports DINOv2, ConvNeXt-V2, TResNet, etc.)
             self.backbone, feat_dim = create_image_backbone(
                 name=backbone_cfg.get("name", "convnext_small"),
                 pretrained=pretrained,
                 drop_path_rate=drop_path_rate,
             )
+            # Freeze backbone if requested (e.g. DINOv2 frozen + trainable head)
+            if backbone_cfg.get("freeze", False):
+                for p in self.backbone.parameters():
+                    p.requires_grad = False
 
         mil_cfg = cfg.get("mil", {})
         self.pool = build_mil_pooling(
@@ -45,13 +50,29 @@ class SuperImageMILClassifier(nn.Module):
         )
 
         head_cfg = cfg.get("head", {})
-        self.head = MLPHead(
-            in_dim=feat_dim,
-            out_dim=num_classes,
-            hidden_dim=int(head_cfg.get("hidden_dim", 1024)),
-            dropout=float(head_cfg.get("dropout", 0.5)),
-            leaky_relu_slope=float(head_cfg.get("leaky_relu_slope", 0.1)),
-        )
+        head_type = str(head_cfg.get("type", "mlp")).lower()
+
+        if head_type == "mldecoder":
+            from src.models.mldecoder import MLDecoder
+            self.head = MLDecoder(
+                num_classes=num_classes,
+                feat_dim=feat_dim,
+                num_heads=int(head_cfg.get("num_heads", 8)),
+                num_layers=int(head_cfg.get("num_layers", 2)),
+                hidden_dim=int(head_cfg.get("hidden_dim", 512)),
+                dropout=float(head_cfg.get("dropout", 0.1)),
+            )
+        else:
+            # Default MLP head
+            self.head = MLPHead(
+                in_dim=feat_dim,
+                out_dim=num_classes,
+                hidden_dim=int(head_cfg.get("hidden_dim", 1024)),
+                dropout=float(head_cfg.get("dropout", 0.5)),
+                leaky_relu_slope=float(head_cfg.get("leaky_relu_slope", 0.1)),
+            )
+
+        self.head_type = head_type
         self.enable_instance_logits = bool(cfg.get("enable_instance_logits", False))
 
     def forward(self, images: torch.Tensor, mask: torch.Tensor) -> Dict[str, torch.Tensor]:
@@ -72,7 +93,7 @@ class SuperImageMILClassifier(nn.Module):
             "instance_feat": inst_feat,
         }
 
-        if self.enable_instance_logits:
+        if self.enable_instance_logits and self.head_type != "mldecoder":
             inst_logits = self.head(inst_feat.reshape(b * m, -1)).reshape(b, m, -1)
             out["instance_logits"] = inst_logits
         return out
